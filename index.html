@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>P2P WebRTC Chat + Audio | Voice & Text Messenger</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, 'Roboto', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+        }
+
+        .chat-container {
+            max-width: 1000px;
+            width: 100%;
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(12px);
+            border-radius: 2rem;
+            box-shadow: 0 25px 45px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+            overflow: hidden;
+        }
+
+        .chat-header {
+            padding: 1.25rem 1.75rem;
+            background: rgba(30, 41, 59, 0.8);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .title-section h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #e2e8f0, #a5f3fc);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
+        .title-section p {
+            font-size: 0.75rem;
+            color: #94a3b8;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .status-badge {
+            background: #0f172a;
+            padding: 0.4rem 1rem;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #cbd5e1;
+            border: 1px solid #334155;
+        }
+
+        .status-led {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #475569;
+            transition: all 0.2s;
+        }
+
+        .status-led.connected {
+            background-color: #4ade80;
+            box-shadow: 0 0 8px #4ade80;
+        }
+
+        .status-led.waiting {
+            background-color: #facc15;
+            box-shadow: 0 0 6px #facc15;
+        }
+
+        .audio-btn {
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #e2e8f0;
+            padding: 0.4rem 1rem;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: 0.2s;
+        }
+
+        .audio-btn.active {
+            background: #3b82f6;
+            border-color: #3b82f6;
+            color: white;
+        }
+
+        .audio-btn.muted {
+            background: #dc2626;
+            border-color: #dc2626;
+            color: white;
+        }
+
+        .reset-btn {
+            background: none;
+            border: 1px solid #475569;
+            color: #cbd5e1;
+            padding: 0.4rem 1rem;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            cursor: pointer;
+        }
+
+        .reset-btn:hover {
+            background: #334155;
+        }
+
+        .messages-area {
+            height: 380px;
+            overflow-y: auto;
+            padding: 1.5rem 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+            background: rgba(2, 6, 23, 0.3);
+        }
+
+        .message {
+            max-width: 75%;
+            padding: 0.7rem 1rem;
+            border-radius: 1.5rem;
+            font-size: 0.95rem;
+            word-wrap: break-word;
+            animation: fadeSlideUp 0.2s ease-out;
+        }
+
+        .message.remote {
+            background: #1e293b;
+            align-self: flex-start;
+            border-bottom-left-radius: 0.3rem;
+            color: #f1f5f9;
+            border: 1px solid #334155;
+        }
+
+        .message.local {
+            background: #3b82f6;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 0.3rem;
+        }
+
+        .message-info {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #64748b;
+            margin: 0.5rem 0;
+        }
+
+        .typing-indicator {
+            font-size: 0.7rem;
+            color: #94a3b8;
+            margin-left: 1rem;
+            margin-bottom: 0.25rem;
+            font-style: italic;
+        }
+
+        .input-area {
+            padding: 1rem 1.75rem 1.75rem 1.75rem;
+            background: rgba(15, 23, 42, 0.6);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .message-input-wrapper {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            background: #0f172a;
+            border-radius: 60px;
+            padding: 0.25rem 0.25rem 0.25rem 1.2rem;
+            border: 1px solid #334155;
+        }
+
+        .message-input-wrapper:focus-within {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59,130,246,0.3);
+        }
+
+        #messageInput {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 0.8rem 0;
+            color: #e2e8f0;
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        #sendBtn {
+            background: #3b82f6;
+            border: none;
+            color: white;
+            font-weight: 600;
+            padding: 0.6rem 1.3rem;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        #sendBtn:disabled {
+            background: #475569;
+            cursor: not-allowed;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            color: #475569;
+            padding: 0.8rem;
+        }
+
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/simple-peer@9.11.1/simplepeer.min.js"></script>
+</head>
+<body>
+<div class="chat-container">
+    <div class="chat-header">
+        <div class="title-section">
+            <h1>🎤 P2P Chat + Live Audio</h1>
+            <p>Encrypted • Direct voice + text</p>
+        </div>
+        <div class="controls">
+            <button id="audioToggleBtn" class="audio-btn">🎙️ Enable Mic</button>
+            <div class="status-badge" id="statusBadge">
+                <div class="status-led" id="statusLed"></div>
+                <span id="statusText">Connecting</span>
+            </div>
+            <button class="reset-btn" id="resetConnectionBtn">⟳ Reconnect</button>
+        </div>
+    </div>
+
+    <div class="messages-area" id="messagesArea">
+        <div class="message-info">💡 Waiting for connection — open this page in two browsers.<br>🎧 When paired, click "Enable Mic" to start voice chat.</div>
+    </div>
+    <div id="typingIndicator" class="typing-indicator" style="display: none;">
+        <span>✍️</span> Peer is typing...
+    </div>
+    <div class="input-area">
+        <div class="message-input-wrapper">
+            <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off">
+            <button id="sendBtn" disabled>Send →</button>
+        </div>
+    </div>
+    <footer>⚡ Direct WebRTC • Audio + Text • No server storage</footer>
+</div>
+
+<script>
+    // DOM elements
+    const messagesContainer = document.getElementById('messagesArea');
+    const messageInput = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const statusTextSpan = document.getElementById('statusText');
+    const statusLed = document.getElementById('statusLed');
+    const resetBtn = document.getElementById('resetConnectionBtn');
+    const typingIndicatorDiv = document.getElementById('typingIndicator');
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+
+    // Global state
+    let socket = null;
+    let peer = null;
+    let isConnected = false;       // data channel ready
+    let currentPartnerId = null;
+    let typingTimeout = null;
+    let isTyping = false;
+
+    // Audio related
+    let localStream = null;        // microphone stream
+    let isMicEnabled = false;
+    let isAudioMuted = false;      // local mute state
+    let remoteAudio = null;        // HTMLAudioElement for remote stream (optional, but simple-peer attaches to <audio>)
+
+    // Helper: add message
+    function addMessage(text, type = 'remote', isSystem = false) {
+        const messageDiv = document.createElement('div');
+        if (isSystem) {
+            messageDiv.className = 'message-info';
+            messageDiv.innerHTML = text;
+        } else {
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = text;
+        }
+        messagesContainer.appendChild(messageDiv);
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    function systemMessage(msg) {
+        addMessage(msg, 'remote', true);
+    }
+
+    function updateStatusUI(status, isConnectedFlag = false) {
+        statusTextSpan.textContent = status;
+        if (isConnectedFlag) {
+            statusLed.className = 'status-led connected';
+        } else if (status.toLowerCase().includes('waiting')) {
+            statusLed.className = 'status-led waiting';
+        } else {
+            statusLed.className = 'status-led';
+        }
+        sendBtn.disabled = !isConnectedFlag;
+        if (!isConnectedFlag) {
+            messageInput.disabled = true;
+        } else {
+            messageInput.disabled = false;
+            messageInput.focus();
+        }
+    }
+
+    // Request microphone permission and get stream
+    async function enableMicrophone() {
+        if (localStream) {
+            // already have stream, just unmute if muted
+            if (isAudioMuted) {
+                localStream.getAudioTracks().forEach(track => track.enabled = true);
+                isAudioMuted = false;
+                audioToggleBtn.textContent = '🎙️ Mic On';
+                audioToggleBtn.classList.remove('muted');
+                audioToggleBtn.classList.add('active');
+                systemMessage('🎤 Microphone unmuted');
+            } else {
+                systemMessage('Microphone already enabled');
+            }
+            return true;
+        }
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            localStream = stream;
+            isMicEnabled = true;
+            isAudioMuted = false;
+            audioToggleBtn.textContent = '🎙️ Mic On';
+            audioToggleBtn.classList.remove('muted');
+            audioToggleBtn.classList.add('active');
+
+            // If peer already exists, add the audio track to the existing connection
+            if (peer && peer._pc) {
+                // simple-peer allows adding tracks after creation
+                const audioTrack = stream.getAudioTracks()[0];
+                if (audioTrack && peer.addStream) {
+                    // simple-peer v9: addStream is deprecated but works; better to use addTrack
+                    // Actually simple-peer has addTrack method
+                    if (peer.addTrack) {
+                        peer.addTrack(audioTrack, stream);
+                    } else {
+                        // fallback: create new stream and replace? But simpler: just add via peer._pc
+                        const sender = peer._pc.addTrack(audioTrack, stream);
+                        console.log('Added audio track to existing peer connection');
+                    }
+                } else {
+                    console.warn('Could not add track, peer might not be ready');
+                }
+            }
+            systemMessage('🎙️ Microphone enabled — other peer will hear you');
+            return true;
+        } catch (err) {
+            console.error('Mic access error:', err);
+            systemMessage('❌ Cannot access microphone. Please grant permission.');
+            audioToggleBtn.textContent = '🎙️ Mic Failed';
+            audioToggleBtn.classList.add('muted');
+            return false;
+        }
+    }
+
+    function disableMicrophone() {
+        if (localStream) {
+            localStream.getAudioTracks().forEach(track => {
+                track.enabled = false;
+                track.stop();
+            });
+            localStream = null;
+        }
+        isMicEnabled = false;
+        isAudioMuted = false;
+        audioToggleBtn.textContent = '🎙️ Enable Mic';
+        audioToggleBtn.classList.remove('active', 'muted');
+        systemMessage('🔇 Microphone disabled');
+    }
+
+    function toggleMicrophone() {
+        if (!isMicEnabled) {
+            enableMicrophone();
+        } else {
+            // if enabled but currently muted, unmute; else mute
+            if (isAudioMuted) {
+                // unmute
+                if (localStream) {
+                    localStream.getAudioTracks().forEach(track => track.enabled = true);
+                    isAudioMuted = false;
+                    audioToggleBtn.textContent = '🎙️ Mic On';
+                    audioToggleBtn.classList.remove('muted');
+                    audioToggleBtn.classList.add('active');
+                    systemMessage('🎤 Microphone unmuted');
+                } else {
+                    // stream lost, re-enable
+                    enableMicrophone();
+                }
+            } else {
+                // mute
+                if (localStream) {
+                    localStream.getAudioTracks().forEach(track => track.enabled = false);
+                    isAudioMuted = true;
+                    audioToggleBtn.textContent = '🔇 Mic Off';
+                    audioToggleBtn.classList.remove('active');
+                    audioToggleBtn.classList.add('muted');
+                    systemMessage('🔇 Microphone muted (you are silent)');
+                }
+            }
+        }
+    }
+
+    // Clean up peer and stream
+    function destroyPeer() {
+        if (peer) {
+            peer.removeAllListeners();
+            peer.destroy();
+            peer = null;
+        }
+        isConnected = false;
+        currentPartnerId = null;
+        updateStatusUI('Disconnected', false);
+    }
+
+    // Initialize WebRTC peer with optional audio stream
+    function initPeer(initiator, partnerId) {
+        if (peer) destroyPeer();
+
+        const config = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        // If we already have a local microphone stream, include it in the peer
+        if (localStream && localStream.getAudioTracks().length > 0) {
+            config.stream = localStream;
+        }
+
+        peer = new SimplePeer({ initiator, trickle: true, config });
+
+        peer.on('signal', (signalData) => {
+            if (socket && partnerId) {
+                socket.emit('signal', { to: partnerId, signal: signalData });
+            }
+        });
+
+        peer.on('connect', () => {
+            console.log('DataChannel open');
+            isConnected = true;
+            updateStatusUI('Connected • Audio + Text', true);
+            systemMessage('🔒 P2P connection established! You can now chat and talk.');
+            messageInput.disabled = false;
+            messageInput.focus();
+            sendBtn.disabled = false;
+        });
+
+        peer.on('stream', (remoteStream) => {
+            // When remote peer adds audio track, play it automatically
+            console.log('Received remote stream');
+            const audioElement = new Audio();
+            audioElement.srcObject = remoteStream;
+            audioElement.autoplay = true;
+            audioElement.play().catch(e => {
+                console.warn('Autoplay blocked, user must click somewhere first');
+                systemMessage('🎧 Click anywhere on page to enable incoming audio playback');
+                document.body.addEventListener('click', () => audioElement.play(), { once: true });
+            });
+            systemMessage('🎧 Remote audio connected — you can hear the other peer');
+        });
+
+        peer.on('data', (data) => {
+            const msg = data.toString();
+            if (msg === '___typing___') {
+                showTypingIndicator(true);
+                setTimeout(() => showTypingIndicator(false), 1500);
+                return;
+            }
+            if (msg === '___stop_typing___') {
+                showTypingIndicator(false);
+                return;
+            }
+            addMessage(msg, 'remote');
+        });
+
+        peer.on('error', (err) => {
+            console.error(err);
+            systemMessage(`⚠️ WebRTC error: ${err.message}`);
+            updateStatusUI('Error', false);
+            isConnected = false;
+        });
+
+        peer.on('close', () => {
+            systemMessage('🔌 Peer connection closed');
+            isConnected = false;
+            updateStatusUI('Disconnected', false);
+        });
+    }
+
+    function showTypingIndicator(show) {
+        typingIndicatorDiv.style.display = show ? 'flex' : 'none';
+    }
+
+    function sendTypingEvent(isTypingActive) {
+        if (!peer || !isConnected) return;
+        try {
+            peer.send(isTypingActive ? '___typing___' : '___stop_typing___');
+        } catch(e) {}
+    }
+
+    function sendMessage(text) {
+        if (!text.trim()) return;
+        if (!peer || !isConnected) {
+            systemMessage('❌ Not connected. Wait for peer.');
+            return;
+        }
+        peer.send(text.trim());
+        addMessage(text.trim(), 'local');
+        messageInput.value = '';
+        if (typingTimeout) clearTimeout(typingTimeout);
+        isTyping = false;
+        sendTypingEvent(false);
+    }
+
+    // Signaling
+    function setupSignaling() {
+        if (socket) socket.disconnect();
+        socket = io({ transports: ['websocket', 'polling'] });
+
+        socket.on('connect', () => {
+            systemMessage('🟢 Connected to signaling server. Looking for peer...');
+            updateStatusUI('Looking for partner', false);
+        });
+
+        socket.on('waiting', (msg) => {
+            systemMessage('⏳ ' + msg);
+            updateStatusUI('Waiting for peer', false);
+        });
+
+        socket.on('paired', (data) => {
+            currentPartnerId = data.partnerId;
+            systemMessage(`👥 Peer found! Establishing direct connection...`);
+            initPeer(data.initiator, data.partnerId);
+        });
+
+        socket.on('signal', (signalData) => {
+            if (peer) {
+                peer.signal(signalData);
+            }
+        });
+
+        socket.on('disconnect', () => {
+            systemMessage('📡 Signaling server disconnected');
+            updateStatusUI('Reconnecting...', false);
+            if (peer) peer.destroy();
+            peer = null;
+            isConnected = false;
+        });
+    }
+
+    function fullReset() {
+        if (peer) peer.destroy();
+        peer = null;
+        isConnected = false;
+        if (socket) socket.disconnect();
+        // optionally reset audio but keep mic permission? better to keep stream
+        messagesContainer.innerHTML = '';
+        systemMessage('🔄 Resetting connection...');
+        setupSignaling();
+        updateStatusUI('Reconnecting', false);
+        sendBtn.disabled = true;
+        messageInput.disabled = true;
+    }
+
+    // Typing handling
+    function handleTyping() {
+        if (!isConnected) return;
+        if (!isTyping) {
+            isTyping = true;
+            sendTypingEvent(true);
+        }
+        if (typingTimeout) clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(() => {
+            if (isTyping) {
+                isTyping = false;
+                sendTypingEvent(false);
+            }
+        }, 1000);
+    }
+
+    // Event listeners
+    sendBtn.addEventListener('click', () => {
+        const msg = messageInput.value;
+        if (msg.trim()) sendMessage(msg);
+    });
+    messageInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && isConnected && !sendBtn.disabled) {
+            e.preventDefault();
+            sendMessage(messageInput.value);
+        } else if (e.key === 'Enter' && !isConnected) {
+            systemMessage('⚠️ Not connected yet');
+        }
+    });
+    messageInput.addEventListener('input', () => {
+        if (isConnected) handleTyping();
+    });
+    resetBtn.addEventListener('click', fullReset);
+    audioToggleBtn.addEventListener('click', toggleMicrophone);
+
+    // Initial start
+    setupSignaling();
+    updateStatusUI('Initializing', false);
+    sendBtn.disabled = true;
+    messageInput.disabled = true;
+</script>
+</body>
+</html>
